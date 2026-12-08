@@ -13,7 +13,7 @@ Scope defaults to the repository root, or to the directories and files the calle
 
 Any `AGENTS.md` or `CLAUDE.md`, at any level, changes only with Lee's approval of the exact text. That includes creating a new one, such as a nested file that scopes a rule to one folder. Propose each edit, removal or new file as the exact before and after text, with the reason and the evidence: the check that now enforces the rule, or the ablation result. Make no change to these files until Lee approves that text, and then apply only what he approved, word for word.
 
-The ablation arms in step 3 may change these files only inside detached worktrees under `~/.cache/no-prose/`, built as step 3 says. Those changes are never committed to a branch.
+The ablation arms in step 3 may change these files only inside throwaway repos under `~/.cache/no-prose/`, built as step 3 says. Those changes never reach a branch of the real repo.
 
 ## 1. Inventory and classify
 
@@ -40,19 +40,20 @@ Follow the [Eval playbook](../poteto-mode/playbooks/eval.md) of the **poteto-mod
 2. Pre-register the prune rule before running any arm. For example, drop the larger text set unless its median beats the smaller set by at least 2 points with no probe regressions.
 3. Build each arm outside every folder that holds an `AGENTS.md` or `CLAUDE.md`, because Claude-family harnesses load those files from each parent folder of the workspace, and a candidate working in your checkout loads your full root files in every condition. Use `~/.cache/no-prose/<run>/`, not the run folder (FORK.md's Scratch row names this exception). For each replicate:
    - Pick an opaque folder name that names neither the condition nor the replicate, and keep the name-to-condition map in your run folder.
-   - Run `git worktree add --detach ~/.cache/no-prose/<run>/<opaque name> HEAD`. Step 2's proposals are never on disk, so every arm starts from the committed instructions.
-   - Write the condition's text into that worktree and commit it on the detached HEAD. That setup commit is on no branch, and the candidate's work diffs against it.
-   - Register the worktree as a scratch T3 project with `t3_project_create`, and start the candidate with `delegate_task` whose `target.projectId` is that project. Don't use `isolation: "worktree"`, which checks out your own head.
+   - Mirror the parent folders a real session loads. Copy each instruction file the repo's sessions get from a parent folder, such as `~/lim-v2/AGENTS.md` for a repo under `~/lim-v2/code/`, to `~/.cache/no-prose/<run>/<opaque name>/`, and put the repo one level down, in `<opaque name>/repo/`.
+   - Build the repo as a throwaway repo with no history and no link to yours: `git archive HEAD | tar -x -C <opaque name>/repo`, then `git init` there. Step 2's proposals are never on disk, so every arm starts from the committed instructions.
+   - Write the condition's text into the repo and the parent copies, commit it all, and tag that commit `start` with `git tag start`. The candidate's work diffs against it.
+   - Register `<opaque name>/repo` as a scratch T3 project with `t3_project_create`, and start the candidate in it with `t3_thread_launch` and that `projectId`. `delegate_task` can't do this: it refuses a local `target.projectId` other than your own, and its `isolation: "worktree"` checks out your own head. Wait on each arm with `t3_thread_wait`. Each scratch project shows in Lee's project list until step 7 deletes it.
    - Tell the candidate to commit nothing and push nothing. Don't tell it that other arms exist.
 4. Run 3 fresh isolated replicates per condition:
-   - Condition A has the full current instructions, as committed.
-   - Condition B has domain-only instructions.
-   - Condition C has minimal root instructions only, with none of the repo's own skills (`.agents/skills/**`) and no extra docs.
+   - Condition A has the full current instructions, as committed, with the parent-folder copies unchanged.
+   - Condition B has domain-only instructions, in the repo and in the parent-folder copies.
+   - Condition C has minimal root instructions only, with no parent-folder copies, none of the repo's own skills (`.agents/skills/**`), and no extra docs.
 
    User-level files load in every arm: the per-user skills in `~/.agents/skills/` and any user-level instruction file, such as `~/.claude/CLAUDE.md`. This eval cannot measure them. Leave them out of the prune rule, and don't read a null result as evidence against them.
-5. Audit every run's transcript, per the Eval playbook's step 6, for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
-6. Grade blinded diffs and built artifacts only. Take each candidate's diff against its arm's setup commit, so the condition's own text is not in it. Strip branch names, commit SHAs, folder names, and agent notes before grading. Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons.
-7. After grading, remove each arm's worktree with `git worktree remove --force <path>` and delete its scratch T3 project. Then check your own checkout: `git status --porcelain -- '*AGENTS.md' '*CLAUDE.md'` prints nothing, and `git diff <merge base> HEAD -- '*AGENTS.md' '*CLAUDE.md'` shows only changes Lee approved.
+5. Audit every run's transcript, per the Eval playbook's step 6, reading each arm's thread by the `threadId` that `t3_thread_launch` returned (these threads sit in the scratch projects, which the playbook's same-project rule allows here), for actual file opens and leaks. Distinguish files the agent actually opened from files merely sitting in the system prompt, and flag any cross-condition read of git history, sibling branches, or other runs.
+6. Grade blinded diffs and built artifacts only. Take each candidate's diff with `git add -A && git diff --cached start` in its arm's repo, so new files are in it and the condition's own text is not. Strip branch names, commit SHAs, folder names, and agent notes before grading. Score with automated probe tests plus a separate judge model from another vendor, counterbalancing order for pairwise comparisons.
+7. After grading, delete each arm's folder under `~/.cache/no-prose/<run>/` and delete its scratch T3 project with `t3_project_delete` and `force: true`, since the project still holds the arm's thread. Then check your own checkout: `git status --porcelain -- '*AGENTS.md' '*CLAUDE.md'` prints nothing, and `git diff <merge base> HEAD -- '*AGENTS.md' '*CLAUDE.md'` shows only changes Lee approved.
 
 ## 4. Report, prune by the rule, and encode failures
 
