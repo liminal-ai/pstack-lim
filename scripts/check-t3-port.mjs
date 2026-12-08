@@ -107,6 +107,8 @@ const REQUIRED = [
   ["pstack/skills/poteto-mode/playbooks/babysit.md", "watch_pull_request", "Babysit wakes on T3's PR watch."],
   ["pstack/skills/ketchup/SKILL.md", "html_render", "/ketchup publishes its diagrams with T3's html_render."],
   ["pstack/skills/poteto-mode/scripts/check-plan.mjs", "show origin/lim:", "Plans re-read playbooks from origin/lim."],
+  ["pstack/skills/no-prose/SKILL.md", "changes only with Lee's approval of the exact text", "/no-prose proposes AGENTS.md and CLAUDE.md changes to Lee (Instruction files row)."],
+  ["pstack/skills/no-prose/SKILL.md", "Those changes are never committed to a branch.", "/no-prose keeps ablation edits to instruction files out of every branch (Instruction files row)."],
 ];
 
 // Known drift that a later PR in the current sync removes, with the exact number of
