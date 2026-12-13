@@ -19,6 +19,8 @@ For every observation:
 
 Output exactly the format below. No preamble, no narration.
 
+coveredThroughSeq: <the smallest `coveredThroughSeq` among the reviewers, the last position all three read, or `none` when every reviewer worked from a digest>
+
 ## Observations
 
 A numbered list. For each: what happened, its evidence, its classification, and where (the skill, playbook, tool or file involved, or "none"). Note which reviewers reported it.
