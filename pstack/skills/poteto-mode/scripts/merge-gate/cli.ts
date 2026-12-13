@@ -23,7 +23,7 @@ import {
   ACCEPT_FORMS,
   type BarChange,
   BOX_FORMS,
-  BOX_ID,
+  BOX_ID_FORM,
   type CheckWaiver,
   type Deferral,
   DEFER_OWNER_FORMS,
@@ -33,7 +33,6 @@ import {
   type PlanRef,
   type PrRef,
   SHORTCUT_FORM,
-  SHORTCUT_ID,
   type Severity,
   evaluate,
   isDeferOwner,
@@ -54,6 +53,7 @@ import {
   type MergeReadBack,
 } from "./github.ts";
 import { readFacts } from "./read.ts";
+import { BOX_ID } from "../plan-boxes.mjs";
 
 export const EXIT = { merged: 0, refused: 1, error: 2 } as const;
 
@@ -134,7 +134,7 @@ function idValue(
   const id = at === -1 ? value : value.slice(0, at);
   const rest = at === -1 ? "" : value.slice(at + 1).trim();
   if (!idForm.test(id))
-    throw new InvalidArgumentError(`"${id}" is not a ${what} id such as perf or live-3`);
+    throw new InvalidArgumentError(`"${id}" is not a ${what} id, which is ${BOX_ID_FORM}`);
   if (rest === "")
     throw new InvalidArgumentError(`${what} ${id} needs ${usage.replace("<id>", id)}`);
   if (previous.some((entry) => entry.id === id))
@@ -158,7 +158,7 @@ function collectShortcut(value: string, previous: readonly Accepted[]): Accepted
     value,
     previous,
     "shortcut",
-    SHORTCUT_ID,
+    BOX_ID,
     "a reason: --accept-shortcut <id>=<reason>"
   );
   return [...previous, { id, reason }];

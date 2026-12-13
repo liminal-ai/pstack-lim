@@ -1,0 +1,19 @@
+{
+  "source": "liminal-ai/limbase#162, structure only: header lines, comment ids and each line's shape are real; the private repo's prose is replaced with placeholders",
+  "head": "e27c134db6616fe7c63e6c18a834c34374371d87",
+  "base": "43791cc4aaff8135e4cb56db77a897d7b7e647ba",
+  "comments": [
+    {
+      "id": 7215826884,
+      "body": "pstack-review: head=573a1549040f9cd4b387829ac50789eeb33755c6 base=43791cc4aaff8135e4cb56db77a897d7b7e647ba by=codex/gpt-6.2-sol\nbox unit-1: done. result.\nbox live-1: done. result.\nbox live-2: done. result.\nbox perf: done. result.\nissue 1 medium: finding text. `<file>:<lines>`\nissue 2 medium: finding text. `<file>:<lines>`\nissue 3 medium: finding text. `<file>:<lines>`\nissue 4 medium: finding text. `<file>:<lines>`\nissue 5 low: finding text. `<file>:<lines>`\nissue 6 low: finding text. `<file>:<lines>`\nissue 7 low: finding text. `<file>:<lines>`\nissue 8 low: finding text. `<file>:<lines>`\nissue 9 low: finding text. `<file>:<lines>`"
+    },
+    {
+      "id": 7216172831,
+      "body": "pstack-review: head=e27c134db6616fe7c63e6c18a834c34374371d87 base=43791cc4aaff8135e4cb56db77a897d7b7e647ba by=codex/gpt-6.2-sol\nbox unit-1: done. result.\nbox live-1: done. result.\nshortcut live-1: what was carried, from the review at 573a1549.\nbox live-2: done. result. Audit issue (medium): finding text. `<file>:<lines>`\nshortcut live-2: what was carried, from the review at 573a1549.\nbox perf: done. result.\nshortcut perf: what was carried, from the review at 573a1549."
+    },
+    {
+      "id": 7216193415,
+      "body": "pstack-accept: head=e27c134db6616fe7c63e6c18a834c34374371d87 review=https://github.com/liminal-ai/limbase/pull/162#issuecomment-7216172831 by=antigravity/gemini-4-neon\nchecked: what the lead read; noted the non-blocking finding in box live-2."
+    }
+  ]
+}

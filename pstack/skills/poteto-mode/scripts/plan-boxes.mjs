@@ -30,6 +30,9 @@ export function planLines(raw, from = 0) {
 	return lines;
 }
 
+export const BOX_ID_PART = "[a-z0-9]+(?:-[a-z0-9]+)*";
+export const BOX_ID = new RegExp(`^${BOX_ID_PART}$`);
+
 export const SUB_BLOCKS = [
 	"Depends on.",
 	"Files.",

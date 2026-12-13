@@ -1,3 +1,4 @@
+import { BOX_ID_PART } from "../plan-boxes.mjs";
 import type {
   Check,
   PrNumber,
@@ -163,7 +164,14 @@ export type ReviewFact =
       readonly unreadShortcutLines: readonly string[];
       readonly issues: readonly ReviewIssue[];
       readonly unreadIssueLines: readonly string[];
+      readonly declaresNoIssues: boolean;
+      readonly otherVerifiers: readonly OtherVerifier[];
     };
+
+export interface OtherVerifier {
+  readonly by: string;
+  readonly url: string;
+}
 
 export type Disposition =
   | { readonly kind: "fixed"; readonly sha: string }
@@ -278,21 +286,27 @@ const REVIEW_LINE =
 const OLD_VERDICT_PREFIX = "pstack-verdict:";
 const ACCEPT_PREFIX = "pstack-accept:";
 const ACCEPT_LINE = /^pstack-accept: head=([0-9a-f]{40}) review=(\S+) by=(\S+)$/;
-export const BOX_ID = /^[a-z]+(?:-\d+)?$/;
-const BOX_LINE =
-  /^(?:[-*] )?box ([a-z]+(?:-\d+)?): (done|failed|n\/a|skipped)(?:\. (.*))?$/;
+const BOX_LINE = new RegExp(
+  `^(?:[-*] )?box (${BOX_ID_PART}): (done|failed|n\\/a|skipped)(?:\\. (.*))?$`
+);
 const BOX_PREFIX = /^(?:[-*] )?box /;
 const CHANGED_BOX = /^(?:[-*] )?box \S+: changed\b/;
 const FAILED_NOTE = /^issue (\d+)\b/;
 const ISSUE_PREFIX = /^(?:[-*] )?issue /;
 const ISSUE_LINE = /^(?:[-*] )?issue (\d+) (high|medium|low): (\S.*)$/;
+const NO_ISSUES_PREFIX = /^(?:[-*] )?issues:/;
+const NO_ISSUES_LINE = /^(?:[-*] )?issues: none\.?$/;
 const CHECKED_LINE = /^(?:[-*] )?checked: (\S.*)$/;
 const CHECKED_PREFIX = /^(?:[-*] )?checked:/;
 const DISPOSITION_LINE =
   /^(?:[-*] )?issue (\d+): (?:fixed in ([0-9a-f]{7,40})|stands\. (\S.*)|deferred to (\S+?)\. (\S.*))$/;
-const BAR_LINE = /^(?:[-*] )?box ([a-z]+(?:-\d+)?): changed\. (\S.* to \S.*, \S.*, \S.*)$/;
-export const SHORTCUT_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const SHORTCUT_LINE = /^(?:[-*] )?shortcut ([a-z0-9]+(?:-[a-z0-9]+)*): (\S.*)$/;
+const LOWS_PREFIX = /^(?:[-*] )?lows /;
+const LOWS_LINE =
+  /^(?:[-*] )?lows (\d+(?:, \d+)*): (?:stands\. (\S.*)|deferred to (\S+?)\. (\S.*))$/;
+const BAR_LINE = new RegExp(
+  `^(?:[-*] )?box (${BOX_ID_PART}): changed\\. (\\S.* to \\S.*, \\S.*, \\S.*)$`
+);
+const SHORTCUT_LINE = new RegExp(`^(?:[-*] )?shortcut (${BOX_ID_PART}): (\\S.*)$`);
 const SHORTCUT_PREFIX = /^(?:[-*] )?shortcut\b/i;
 export const DEFER_OWNER_FORMS =
   "a Linear id such as LH-215 or an open workflow step as <thread id>/w<n>.<n>";
@@ -354,30 +368,30 @@ const isBugbot = (check: HeadCheck): boolean =>
 /** Creation order, not edit time, so editing an old comment never makes it the newest. */
 const newestFirst = (a: IssueComment, b: IssueComment): number => b.id - a.id;
 
-/**
- * The most recent comment with a `prefix` line decides; its last such line counts, with the lines below it.
- * An edit can leave an older record and its lines above, and those belong to that older record.
- */
-function findRecord(
-  comments: readonly IssueComment[],
-  prefix: typeof REVIEW_PREFIX | typeof ACCEPT_PREFIX
-): {
+export interface CommentRecord {
   readonly line: string;
   readonly below: readonly string[];
   readonly url: string;
-} | null {
-  for (const comment of [...comments].sort(newestFirst)) {
+}
+
+/**
+ * Each comment's record, newest comment first: its last `prefix` line, with the lines below it.
+ * An edit can leave an older record and its lines above, and those belong to that older record.
+ */
+function records(
+  comments: readonly IssueComment[],
+  prefix: typeof REVIEW_PREFIX | typeof ACCEPT_PREFIX
+): CommentRecord[] {
+  return [...comments].sort(newestFirst).flatMap((comment) => {
     const all = lines(comment.body);
     const at = all.findLastIndex((line) => line.startsWith(prefix));
-    if (at !== -1)
-      return { line: all[at], below: all.slice(at + 1), url: comment.url };
-  }
-  return null;
+    return at === -1 ? [] : [{ line: all[at], below: all.slice(at + 1), url: comment.url }];
+  });
 }
-export const findReview = (comments: readonly IssueComment[]) =>
-  findRecord(comments, REVIEW_PREFIX);
-export const findAcceptance = (comments: readonly IssueComment[]) =>
-  findRecord(comments, ACCEPT_PREFIX);
+export const reviewsNewestFirst = (comments: readonly IssueComment[]) =>
+  records(comments, REVIEW_PREFIX);
+export const latestAcceptance = (comments: readonly IssueComment[]) =>
+  records(comments, ACCEPT_PREFIX)[0] ?? null;
 
 export function parseReviewBody(below: readonly string[]): {
   readonly boxes: readonly ReviewBox[];
@@ -386,6 +400,7 @@ export function parseReviewBody(below: readonly string[]): {
   readonly unreadShortcutLines: readonly string[];
   readonly issues: readonly ReviewIssue[];
   readonly unreadIssueLines: readonly string[];
+  readonly declaresNoIssues: boolean;
 } {
   const boxes: ReviewBox[] = [];
   const unreadBoxLines: string[] = [];
@@ -393,6 +408,7 @@ export function parseReviewBody(below: readonly string[]): {
   const unreadShortcutLines: string[] = [];
   const issues: ReviewIssue[] = [];
   const unreadIssueLines: string[] = [];
+  let declaresNoIssues = false;
   for (const line of below.map(readable)) {
     if (BOX_PREFIX.test(line)) {
       const match = BOX_LINE.exec(line);
@@ -416,9 +432,20 @@ export function parseReviewBody(below: readonly string[]): {
           severity: match[2] as Severity,
           text: match[3].trim(),
         });
+    } else if (NO_ISSUES_PREFIX.test(line)) {
+      if (NO_ISSUES_LINE.test(line)) declaresNoIssues = true;
+      else unreadIssueLines.push(line);
     }
   }
-  return { boxes, unreadBoxLines, shortcuts, unreadShortcutLines, issues, unreadIssueLines };
+  return {
+    boxes,
+    unreadBoxLines,
+    shortcuts,
+    unreadShortcutLines,
+    issues,
+    unreadIssueLines,
+    declaresNoIssues,
+  };
 }
 
 export function parseReviewLine(line: string): {
@@ -460,6 +487,20 @@ export function parseAcceptance(
                 : null;
       if (found === null || disposition === null) unreadLines.push(entry);
       else issues.push({ n: Number(found[1]), disposition });
+    } else if (LOWS_PREFIX.test(entry)) {
+      const found = LOWS_LINE.exec(entry);
+      const disposition: Disposition | null =
+        found === null
+          ? null
+          : found[2] !== undefined
+            ? { kind: "stands", why: found[2].trim() }
+            : isDeferOwner(found[3])
+              ? { kind: "deferred", owner: found[3], why: found[4].trim() }
+              : null;
+      if (found === null || disposition === null) unreadLines.push(entry);
+      else
+        for (const n of found[1].split(", "))
+          issues.push({ n: Number(n), disposition });
     } else if (BOX_PREFIX.test(entry)) {
       const found = BAR_LINE.exec(entry);
       if (found === null) unreadLines.push(entry);
@@ -677,7 +718,7 @@ const review: Requirement = {
       );
     if (fact.kind === "none")
       return unmet(
-        `No review on the PR. Have a verifier from the other model family review it and post the line "${postLine}".${fact.ignored.length === 0 ? "" : " The gate ignored the review lines below because their authors are not owners, members or collaborators of the repo."}`,
+        `No review on the PR. Have a verifier from the other model family review it and post the line "${postLine}" in a PR conversation comment. The gate reads only conversation comments, so a GitHub PR review, approving or not, does not count.${fact.ignored.length === 0 ? "" : " The gate ignored the review lines below because their authors are not owners, members or collaborators of the repo."}`,
         fact.ignored.length === 0
           ? undefined
           : fact.ignored.map(
@@ -689,15 +730,29 @@ const review: Requirement = {
       return unmet(
         `The latest review line does not read as "${postLine}" (${fact.url}). Have the verifier post a corrected line.`
       );
+    if (fact.otherVerifiers.length > 0)
+      return unmet(
+        `${fact.otherVerifiers.length + 1} reviews by different models cover ${short(fact.head)}, and the gate reads one review per head, so it would drop the other reviews' issues. Have one verifier post one review comment that carries every issue from all of these reviews, each numbered once. Only after that, edit each older review comment so no line starts with "pstack-review:".`,
+        [fact, ...fact.otherVerifiers].map(({ by, url }) => `review by ${by}: ${url}`)
+      );
     const numbers = fact.issues.map(({ n }) => n);
     const repeated = [...new Set(numbers)].filter(
       (n) => numbers.indexOf(n) !== numbers.lastIndexOf(n)
     );
+    const listsIssues = fact.issues.length > 0 || fact.unreadIssueLines.length > 0;
     const parts: string[] = [];
     const details: string[] = [];
+    if (!listsIssues && !fact.declaresNoIssues)
+      parts.push(
+        `The review lists no ${ISSUE_FORM} line and no "issues: none" line, so the gate cannot tell a clean review from findings written as prose. Have the verifier list each finding as a numbered issue line, or write "issues: none"`
+      );
+    if (listsIssues && fact.declaresNoIssues)
+      parts.push(
+        'The review lists issue lines and also says "issues: none". Have the verifier keep the issue lines and drop "issues: none", or drop the issues'
+      );
     if (fact.unreadIssueLines.length > 0) {
       parts.push(
-        `${fact.unreadIssueLines.length} issue line${fact.unreadIssueLines.length === 1 ? " does" : "s do"} not read as ${ISSUE_FORM}`
+        `${fact.unreadIssueLines.length} issue line${fact.unreadIssueLines.length === 1 ? " does" : "s do"} not read as ${ISSUE_FORM} or "issues: none"`
       );
       details.push(...fact.unreadIssueLines.map((line) => `unread: ${line}`));
     }
@@ -730,8 +785,12 @@ const review: Requirement = {
 
 export const ISSUE_FORM = '"issue <n> <high|medium|low>: <what is wrong>"';
 
+export const BOX_ID_FORM =
+  "lowercase letters and digits in parts joined by single hyphens, such as perf, live-3 or live-staging";
+
 export const BOX_FORMS =
-  '"box <id>: done", "box <id>: failed. issue <n>", "box <id>: n/a. <reason>" or "box <id>: skipped. <what did not run>"';
+  '"box <id>: done", "box <id>: failed. issue <n>", "box <id>: n/a. <reason>" or "box <id>: skipped. <what did not run>", with <id> ' +
+  BOX_ID_FORM;
 
 const planBoxes: Requirement = {
   name: "Plan boxes",
@@ -918,7 +977,7 @@ const shortcuts: Requirement = {
 export const ACCEPT_FORMS =
   '"checked: <what you ran or read yourself>", "issue <n>: fixed in <sha>", "issue <n>: stands. <why it does not block>", "issue <n>: deferred to <owner>. <why it can wait>" with <owner> ' +
   DEFER_OWNER_FORMS +
-  ', or "box <id>: changed. <earlier bar> to <new bar>, <who changed it>, <why>"';
+  ', "lows <n>, <n>: stands. <shared reason>", "lows <n>, <n>: deferred to <owner>. <shared reason>", or "box <id>: changed. <earlier bar> to <new bar>, <who changed it>, <why>"';
 
 /** The issues the lead must give a line: each high and medium one, and each a failed box names. */
 const needsDisposition = (

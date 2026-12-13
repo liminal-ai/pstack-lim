@@ -221,7 +221,12 @@ export const reviewComment = (
   below: readonly string[] = []
 ): IssueComment =>
   comment(
-    [`Reviewed.`, `pstack-review: head=${head} base=${base} by=codex/gpt-6.1-sol`, ...below].join("\n"),
+    [
+      `Reviewed.`,
+      `pstack-review: head=${head} base=${base} by=codex/gpt-6.1-sol`,
+      ...below,
+      ...(below.some((line) => /^(?:[-*] )?issues?[ :]/.test(line)) ? [] : ["issues: none"]),
+    ].join("\n"),
     "leegmoore"
   );
 export const acceptComment = (
