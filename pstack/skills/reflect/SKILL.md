@@ -29,7 +29,7 @@ The judgment reviewer also reviews each written justification the lead made in t
 
 ## 3. Synthesize
 
-One `delegate_task` call, `target` from the `reflect judgment, divergent, synthesizer` line (default `claudeAgent/claude-opus-5-5 effort=high`), in a read-only role like the reviewers. It keeps its MCP tools to spot-verify citations. Pass `references/synthesizer.md` verbatim, with each reviewer's full output inlined where marked. It returns the merged observations, each with its evidence and classification, and any decision that cannot wait for the round.
+One `delegate_task` call, `target` from the `reflect judgment, divergent, synthesizer` line (default `claudeAgent/claude-opus-5-5 effort=high`), in a read-only role like the reviewers. It keeps its MCP tools to spot-verify citations. Pass `references/synthesizer.md` verbatim, with each reviewer's full output inlined where marked. It returns the merged observations, each with its evidence and classification, and any decision that cannot wait for the round. Its first line, `coveredThroughSeq: <n>`, is the last thread position all three reviewers read, so a reader of `synthesis.md` can tell which activity came after the reflect.
 
 ## 4. Save
 
