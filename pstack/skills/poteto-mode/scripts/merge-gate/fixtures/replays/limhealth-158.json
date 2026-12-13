@@ -1,0 +1,19 @@
+{
+  "source": "liminal-ai/limhealth#158, structure only: header lines, comment ids and each line's shape are real; the private repo's prose is replaced with placeholders",
+  "head": "a1d3ad39c16bcd1a9bb2e8ba0efb886706bed69a",
+  "base": "1fa0e58d86eaa1c9649744b185a1d734457e5000",
+  "comments": [
+    {
+      "id": 7203010945,
+      "body": "pstack-review: head=75f18a9b66d66616bf40547c1816ea7ac8cd838e base=1fa0e58d86eaa1c9649744b185a1d734457e5000 by=codex/gpt-6.2-sol\n\n### Verdicts\n- check: PASS (result)\n- check: FAIL (result)\n\n### Unfiltered findings\n**High:** None.\n**Medium:**\n1. `<file>:<lines>` finding text.\n2. finding text.\n**Low:**\n1. `<file>:<lines>` finding text.\n2. finding text.\n\n### Lead disposition\nwhat the lead will fix."
+    },
+    {
+      "id": 7203609481,
+      "body": "pstack-review: head=a1d3ad39c16bcd1a9bb2e8ba0efb886706bed69a base=1fa0e58d86eaa1c9649744b185a1d734457e5000 by=codex/gpt-6.2-sol\n\n### Verdicts\n- check: PASS. result.\n- check: PASS. result.\n\n### Unfiltered findings\n**High:** None.\n**Medium:** None.\n**Low:** None."
+    },
+    {
+      "id": 7203609796,
+      "body": "pstack-accept: head=a1d3ad39c16bcd1a9bb2e8ba0efb886706bed69a review=https://github.com/liminal-ai/limhealth/pull/158#issuecomment-7203609481 by=gemini-4-neon\nchecked: what the lead read"
+    }
+  ]
+}

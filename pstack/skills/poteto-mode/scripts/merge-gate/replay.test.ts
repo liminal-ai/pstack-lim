@@ -26,6 +26,30 @@ const review = (head: string, base: string, lines: readonly string[]) =>
 const acceptance = (head: string, of: IssueComment, lines: readonly string[]) =>
   comment([`pstack-accept: head=${head} review=${of.url} by=${LEAD}`, ...lines].join("\n"));
 
+interface Fixture {
+  readonly head: string;
+  readonly base: string;
+  readonly comments: readonly { readonly id: number; readonly body: string }[];
+}
+
+function loadReplay(name: string): IssueComment[] {
+  const fixture = JSON.parse(
+    readFileSync(join(import.meta.dir, "fixtures", "replays", `${name}.json`), "utf8")
+  ) as Fixture;
+  const fakes = fixture.comments.map(() => comment(""));
+  const urls = new Map(fixture.comments.map(({ id }, i) => [String(id), fakes[i].url]));
+  return fixture.comments.map(({ body }, i) => ({
+    ...fakes[i],
+    body: body
+      .replaceAll(fixture.head, repos.head)
+      .replaceAll(fixture.base, repos.main)
+      .replace(
+        /https:\/\/github\.com\/liminal-ai\/[\w.-]+\/pull\/\d+#issuecomment-(\d+)/g,
+        (url, id: string) => urls.get(id) ?? url
+      ),
+  }));
+}
+
 async function replay(
   comments: readonly IssueComment[],
   flags: readonly string[] = [],
@@ -147,6 +171,7 @@ describe("replays of real reviews against the review and acceptance gate", () =>
       "box docs: done. retrieval.md:23 now reads \"a short bracketed marker or a prompt above the inference token guard\", which matches handlers.ts:52, and the 91-character bracketed probe still smooths.",
       "shortcut retrieval: the live retrieval lane was not rerun; it carries the review at 494cf6a. Only retrieval.md changed, which the lane's helper does not read.",
       "shortcut thread-round-trip: not rerun; carries the review at 494cf6a. No code, config or verify step it runs changed.",
+      "issues: none",
     ]);
     const result = await replay(
       [
@@ -173,6 +198,7 @@ describe("replays of real reviews against the review and acceptance gate", () =>
     const clean = review(repos.head, repos.main, [
       "box unit-1: done",
       "box live-1: done. Fresh CLI and agent-signup runs passed at base and head.",
+      "issues: none",
     ]);
     const result = await replay([clean]);
     expect(result.exit).toBe(1);
@@ -210,6 +236,97 @@ describe("replays of real reviews against the review and acceptance gate", () =>
     expect(result.exit).toBe(1);
     expect(result.missing).toEqual([
       `missing: Lead's acceptance. The latest acceptance (${accepted.url}) names the review ${r2.url}, not the one the gate reads (${r3.url}). The lead judges that review and posts a new acceptance:`,
+    ]);
+  });
+});
+
+describe("replays of real review and acceptance shapes from fixtures/replays", () => {
+  const receipt = (result: Awaited<ReturnType<typeof replay>>) =>
+    JSON.parse(result.log().split("\n")[1].split("\t")[8]);
+
+  it("limbase #138: findings written as bold prose, with no issue lines and no \"issues: none\", are refused", async () => {
+    const comments = loadReplay("limbase-138");
+    const result = await replay(comments);
+    expect(result.exit).toBe(1);
+    expect(result.merged).toBe(false);
+    expect(result.missing).toEqual([
+      `missing: Independent review. The review lists no "issue <n> <high|medium|low>: <what is wrong>" line and no "issues: none" line, so the gate cannot tell a clean review from findings written as prose. Have the verifier list each finding as a numbered issue line, or write "issues: none". (${comments[0].url})`,
+    ]);
+  });
+
+  it("limbase #162: a medium finding inside a box note, with no issue lines, is refused", async () => {
+    const comments = loadReplay("limbase-162");
+    const result = await replay(comments, [
+      "--accept-shortcut", "live-1=carried",
+      "--accept-shortcut", "live-2=carried",
+      "--accept-shortcut", "perf=carried",
+    ]);
+    expect(result.exit).toBe(1);
+    expect(result.merged).toBe(false);
+    expect(result.missing).toEqual([
+      expect.stringMatching(/^missing: Independent review\. The review lists no "issue <n> .*" line and no "issues: none" line/),
+    ]);
+    expect(result.missing[0]).toEndWith(`(${comments[1].url})`);
+  });
+
+  it("limhealth #158: \"**High:** None.\" headings are not read as \"issues: none\", and the gate refuses", async () => {
+    const comments = loadReplay("limhealth-158");
+    const result = await replay(comments);
+    expect(result.exit).toBe(1);
+    expect(result.missing).toEqual([
+      expect.stringMatching(/^missing: Independent review\. The review lists no "issue <n> .*" line and no "issues: none" line/),
+    ]);
+    expect(result.missing[0]).toEndWith(`(${comments[1].url})`);
+  });
+
+  it("t3code-v2 #99: two models' reviews of one head are refused, naming both, so neither's issues drop", async () => {
+    const [astra, fable, accepted] = loadReplay("t3code-v2-99");
+    const result = await replay([astra, fable, accepted]);
+    expect(result.exit).toBe(1);
+    expect(result.merged).toBe(false);
+    expect(result.missing).toEqual([
+      `missing: Independent review. 2 reviews by different models cover ${repos.head.slice(0, 7)}, and the gate reads one review per head, so it would drop the other reviews' issues. Have one verifier post one review comment that carries every issue from all of these reviews, each numbered once. Only after that, edit each older review comment so no line starts with "pstack-review:".`,
+    ]);
+    expect(result.out).toContain(
+      `  review by claude-fable-5-2: ${fable.url}\n  review by gpt-6.2-astra: ${astra.url}\n`
+    );
+  });
+
+  it("t3code-v2 #99: once the other review is edited away, mixed issue and grouped lows lines record every low in the receipt", async () => {
+    const [astra, fable, accepted] = loadReplay("t3code-v2-99");
+    const edited = { ...astra, body: astra.body.replace("pstack-review:", "superseded review:") };
+    const result = await replay([edited, fable, accepted]);
+    expect(result.exit).toBe(0);
+    expect(result.merged).toBe(true);
+    expect(result.out).toContain(`met: Lead's acceptance (by gemini-4-neon: 5 stand, 0 deferred, 0 fixed)`);
+    expect(
+      receipt(result).issues.map(({ n, severity, disposition }: { n: number; severity: string; disposition: string }) => `${n} ${severity} ${disposition}`)
+    ).toEqual(["1 low stands", "2 low stands", "3 low stands", "4 low stands", "5 low stands"]);
+    expect(receipt(result).issues[4].detail).toStartWith("Stale FORK.md text, verify-skill drift");
+  });
+
+  it("a same-model repost of one head uses the latest review, as before", async () => {
+    const [, fable, accepted] = loadReplay("t3code-v2-99");
+    const repost = comment(fable.body);
+    const result = await replay([fable, repost, comment(accepted.body.replace(fable.url, repost.url))]);
+    expect(result.exit).toBe(0);
+    expect(result.merged).toBe(true);
+  });
+
+  it("limference #25: a single-id \"lows 3:\" deferral reaches the receipt with its owner and reason", async () => {
+    const result = await replay(loadReplay("limference-25"), [
+      "--accept-shortcut", "live-2=carried",
+      "--accept-shortcut", "live-3=carried",
+      "--accept-shortcut", "live-4=carried",
+      "--accept-shortcut", "perf=carried",
+    ]);
+    expect(result.exit).toBe(0);
+    expect(result.merged).toBe(true);
+    expect(result.out).toContain("met: Lead's acceptance (by claude-fable-5-2: 0 stand, 3 deferred, 0 fixed, 1 bar changed)");
+    expect(receipt(result).issues).toEqual([
+      { n: 1, severity: "medium", disposition: "deferred", detail: "LH-376. reason one." },
+      { n: 2, severity: "medium", disposition: "deferred", detail: "LH-376. reason two." },
+      { n: 3, severity: "low", disposition: "deferred", detail: "LH-376. reason three." },
     ]);
   });
 });

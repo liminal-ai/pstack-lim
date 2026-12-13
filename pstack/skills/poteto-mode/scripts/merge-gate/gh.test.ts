@@ -70,7 +70,7 @@ beforeAll(() => {
       {
         id: 1,
         user: user("leegmoore", "User"),
-        body: `pstack-review: head=${repos.head} base=${repos.main} by=codex/gpt-6.1-sol`,
+        body: `pstack-review: head=${repos.head} base=${repos.main} by=codex/gpt-6.1-sol\nissues: none`,
         created_at: "2026-01-01T00:00:00Z",
         updated_at: "2026-01-01T00:00:00Z",
         html_url: "https://github.com/owner/repo/pull/1#issuecomment-1",

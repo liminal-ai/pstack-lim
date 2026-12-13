@@ -23,6 +23,8 @@ export interface PlanBox {
 	readonly nested: boolean;
 }
 
+export const BOX_ID_PART: string;
+export const BOX_ID: RegExp;
 export const SUB_BLOCKS: readonly string[];
 export const MODEL_BLOCK: string;
 export const VERIFY_BLOCKS: Readonly<Record<string, string>>;

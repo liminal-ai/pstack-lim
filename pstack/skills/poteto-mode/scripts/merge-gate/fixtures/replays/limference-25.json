@@ -1,0 +1,15 @@
+{
+  "source": "liminal-ai/limference#25, structure only: header lines, comment ids and each line's shape are real; the private repo's prose is replaced with placeholders",
+  "head": "e50a963cba03db401c0fcc968c1f4fdd70e43072",
+  "base": "77b1a2017cb89c13a4657f8705ca1e5d439acc2b",
+  "comments": [
+    {
+      "id": 7245978825,
+      "body": "pstack-review: head=e50a963cba03db401c0fcc968c1f4fdd70e43072 base=77b1a2017cb89c13a4657f8705ca1e5d439acc2b by=codex/gpt-6.2-sol  \nbox unit-1: done. result.  \nbox unit-2: done. result.  \nbox unit-3: done. result.  \nbox live-1: done. result.  \nbox live-2: done. Carried from the review at `0e0760b`.  \nshortcut live-2: what was carried, from the review at 0e0760b. why nothing that changed reaches it.  \nbox live-3: done. Carried from the review at `0e0760b`.  \nshortcut live-3: what was carried, from the review at 0e0760b. why nothing that changed reaches it.  \nbox live-4: done. Carried from the review at `0e0760b`.  \nshortcut live-4: what was carried, from the review at 0e0760b. why nothing that changed reaches it.  \nbox perf: done. Carried from the review at `0e0760b`.  \nshortcut perf: what was carried, from the review at 0e0760b. why nothing that changed reaches it.\n\nissue 1 medium: finding text.\n\nissue 2 medium: finding text.\n\nissue 3 low: finding text.\n\n**Section title.** prose."
+    },
+    {
+      "id": 7245992099,
+      "body": "pstack-accept: head=e50a963cba03db401c0fcc968c1f4fdd70e43072 review=https://github.com/liminal-ai/limference/pull/25#issuecomment-7245978825 by=claude-fable-5-2\nchecked: what the lead read\nbox unit-2: changed. earlier bar to new bar, the lead, reason\nissue 1: deferred to LH-376. reason one.\nissue 2: deferred to LH-376. reason two.\nlows 3: deferred to LH-376. reason three.\n\nprose about the new surface.\n\nEarlier reviews: the second review's lows 2, 3 and 5 are on LH-376."
+    }
+  ]
+}

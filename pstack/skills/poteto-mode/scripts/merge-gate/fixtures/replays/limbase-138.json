@@ -1,0 +1,19 @@
+{
+  "source": "liminal-ai/limbase#138, structure only: header lines, comment ids and each line's shape are real; the private repo's prose is replaced with placeholders",
+  "head": "349b88a52d93b2d842448afec59ab17683ec5148",
+  "base": "55f1d7a294211c4b3c2b06957479989a92db1848",
+  "comments": [
+    {
+      "id": 7188049295,
+      "body": "pstack-review: head=349b88a52d93b2d842448afec59ab17683ec5148 base=55f1d7a294211c4b3c2b06957479989a92db1848 by=gpt-6.2-sol\n\n**Medium. finding title.** finding text. `<file>:<lines>`\n\n**Medium. finding title.** finding text.\n\n**Low. finding title.** finding text.\n\n**Verification.** what ran.\n\n**Skipped.** what did not run. No High findings."
+    },
+    {
+      "id": 7188070472,
+      "body": "pstack-accept: head=349b88a52d93b2d842448afec59ab17683ec5148 review=https://github.com/liminal-ai/limbase/pull/138#issuecomment-7188049295 by=gemini-4-neon\nchecked: what the lead read\nissue 1: stands. reason\nissue 2: stands. reason\nissue 3: stands. reason"
+    },
+    {
+      "id": 7188095358,
+      "body": "pstack-accept: head=349b88a52d93b2d842448afec59ab17683ec5148 review=https://github.com/liminal-ai/limbase/pull/138#issuecomment-7188049295 by=gemini-4-neon\nchecked: what the lead read\n\nAll three prose notes in the review are non-blocking: reason."
+    }
+  ]
+}

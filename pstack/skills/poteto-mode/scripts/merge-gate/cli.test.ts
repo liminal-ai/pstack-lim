@@ -313,7 +313,7 @@ describe("merge-gate", () => {
       const result = await gate({ comments: [codexComment(repos.head)] });
       expect(result.exit).toBe(1);
       expect(reviewLine(result.out)).toContain(
-        `"pstack-review: head=${repos.head} base=${repos.main} by=<model>"`
+        `"pstack-review: head=${repos.head} base=${repos.main} by=<model>" in a PR conversation comment. The gate reads only conversation comments, so a GitHub PR review, approving or not, does not count.`
       );
       expect(result.out).toContain(
         `  pstack-accept: head=${repos.head} review=<url of the review comment> by=<your model>\n`
@@ -352,7 +352,7 @@ describe("merge-gate", () => {
         const result = await gate({
           comments: [
             comment(
-              `pstack-review: head=${repos.head} base=${repos.main} by=codex/gpt-6.1-sol`,
+              `pstack-review: head=${repos.head} base=${repos.main} by=codex/gpt-6.1-sol\nissues: none`,
               "someone",
               false,
               association
@@ -413,6 +413,25 @@ describe("merge-gate", () => {
       expect(reviewLine(result.out)).toContain("does not read as");
     });
 
+    it("refuses a review that lists issues and also says issues: none, or has an issues line it cannot read", async () => {
+      const both = await gate({
+        comments: [
+          reviewComment(repos.head, repos.main, ["issue 1 low: a typo in billing.md", "issues: none"]),
+          codexComment(repos.head),
+        ],
+      });
+      expect(both.exit).toBe(1);
+      expect(reviewLine(both.out)).toContain(
+        'The review lists issue lines and also says "issues: none". Have the verifier keep the issue lines and drop "issues: none", or drop the issues.'
+      );
+      const unread = await gate({
+        comments: [reviewComment(repos.head, repos.main, ["issues: none found"]), codexComment(repos.head)],
+      });
+      expect(unread.exit).toBe(1);
+      expect(reviewLine(unread.out)).toContain("1 issue line does not read as");
+      expect(unread.out).toContain("  unread: issues: none found\n");
+    });
+
     it("reads issue lines leniently and counts them by severity", async () => {
       const review = reviewComment(repos.head, repos.main, [
         "issue 1 medium: the open You page shows the expired plan. Reload shows Free.",
@@ -445,7 +464,7 @@ describe("merge-gate", () => {
       });
       expect(result.exit).toBe(1);
       expect(reviewLine(result.out)).toContain(
-        '2 issue lines do not read as "issue <n> <high|medium|low>: <what is wrong>". 1 issue number is used more than once.'
+        '2 issue lines do not read as "issue <n> <high|medium|low>: <what is wrong>" or "issues: none". 1 issue number is used more than once.'
       );
       expect(result.out).toContain("  unread: issue 2 P1: the old severity words\n");
       expect(result.out).toContain("  listed more than once: issue 1\n");
@@ -585,6 +604,46 @@ describe("merge-gate", () => {
       expect(result.out).toContain("  no line: issue 1 high:");
     });
 
+    it("reads a grouped lows line as one disposition per issue, and refuses one it cannot read", async () => {
+      const lows = [
+        "issue 1 medium: a late update relinks a canceled subscription",
+        "issue 2 low: billing.md says active where the code accepts trialing",
+        "issue 3 low: a duplicate cancel answers 404 once",
+        "issue 4 low: the portal link opens in the same tab",
+      ];
+      const review = reviewComment(repos.head, repos.main, lows);
+      const read = await accepting(review, [
+        "checked: read billing.md",
+        "issue 1: stands. Stripe's redelivery converges it.",
+        "lows 2, 3: stands. Wording and a converging retry.",
+        "- lows 4: deferred to LH-215. A UX pass owns it.",
+      ]);
+      expect(read.exit).toBe(0);
+      expect(read.out).toContain(
+        [
+          "met: Lead's acceptance (by claudeAgent/claude-opus-5-5: 3 stand, 1 deferred, 0 fixed)",
+          "  checked: read billing.md",
+          "  issue 1: stands. Stripe's redelivery converges it.",
+          "  issue 2: stands. Wording and a converging retry.",
+          "  issue 3: stands. Wording and a converging retry.",
+          "  issue 4: deferred to LH-215. A UX pass owns it.",
+          "",
+        ].join("\n")
+      );
+      const unread = await accepting(review, [
+        "checked: read billing.md",
+        "issue 1: stands. Stripe's redelivery converges it.",
+        "lows 2 and 3: stands. Wording.",
+        "lows 4: deferred to later. A UX pass owns it.",
+        "lows 2: stands. Again.",
+      ]);
+      expect(unread.exit).toBe(1);
+      expect(acceptLine(unread.out)).toContain("2 lines do not read as");
+      expect(unread.out).toContain("  unread: lows 2 and 3: stands. Wording.\n");
+      expect(unread.out).toContain("  unread: lows 4: deferred to later. A UX pass owns it.\n");
+      expect(unread.out).not.toContain("given more than once");
+    });
+
     it("records a changed bar for a box the review lists", async () => {
       const review = reviewComment(repos.head, repos.main, ["box perf: done. 340 ms median"]);
       const result = await accepting(review, [
@@ -648,9 +707,7 @@ describe("merge-gate", () => {
       "perf",
     ];
     const reviewWith = (boxLines: readonly string[]) =>
-      comment(
-        `pstack-review: head=${repos.head} base=${repos.main} by=codex/gpt-6.1-sol\n\n${boxLines.join("\n")}\n\nFindings below.`
-      );
+      reviewComment(repos.head, repos.main, ["", ...boxLines, "", "Findings below."]);
     const allDone = () => GC2_IDS.map((id) => `box ${id}: done`);
     const planGate = (comments: readonly IssueComment[], flags = planFlags) =>
       gate({ comments: [...comments, codexComment(repos.head)] }, flags);
@@ -909,6 +966,46 @@ describe("merge-gate", () => {
       expect(stray.out).toContain("does not skip box perf");
     });
 
+    it("reads hyphenated and digit-bearing ids the same way in box, shortcut and changed-bar lines and in each flag", async () => {
+      const review = reviewComment(repos.head, repos.main, [
+        "box e2e: skipped. The hosted runner was down.",
+        "box full-run: skipped. The corpus run is owed.",
+        "box live-staging: done. Staging answered at this head.",
+        "box item-2-r2: done",
+        "shortcut live-staging: carries the review at abc1234. Only docs changed.",
+      ]);
+      const result = await gate(
+        {
+          comments: [
+            review,
+            acceptComment(review, repos.head, [
+              "checked: read the staging receipts",
+              "box live-staging: changed. p95 under 50 ms to under 80 ms, Lee, the host is shared",
+            ]),
+            codexComment(repos.head),
+          ],
+        },
+        [
+          "--accept-skip", "e2e=covered by unit-1",
+          "--defer", "full-run=LH-323",
+          "--accept-shortcut", "live-staging=only docs changed",
+        ]
+      );
+      expect(result.exit).toBe(0);
+      expect(merged(result.calls)).toBe(true);
+      expect(result.out).toContain("met: Plan boxes (no plan given, 4 boxes listed, 1 skip accepted by the lead, 1 box deferred)");
+      expect(result.out).toContain("  box live-staging: changed. p95 under 50 ms to under 80 ms, Lee, the host is shared\n");
+      for (const [flag, value] of [
+        ["--accept-skip", "Full_Run=reason"],
+        ["--defer", "full--run=LH-323"],
+        ["--accept-shortcut", "-staging=reason"],
+      ] as const) {
+        const bad = await gate({ comments: [review, codexComment(repos.head)] }, [flag, value]);
+        expect(bad.exit).toBe(2);
+        expect(bad.out).toContain(`"${value.split("=")[0]}" is not a`);
+      }
+    });
+
     it("exits 2 on an --accept-skip for a box the review did not skip", async () => {
       for (const flags of [planFlags, ["--plan", plan, "--plan-pr", "GC2"]]) {
         const result = await planGate(
@@ -1123,9 +1220,7 @@ describe("merge-gate", () => {
     const carried =
       "shortcut live-1: not rerun; carries the passing lane from the review at 9f7e294. Only features/README.md changed, which the lane does not run.";
     const withShortcuts = (...lines: string[]) =>
-      comment(
-        `pstack-review: head=${repos.head} base=${repos.main} by=codex/gpt-6.1-sol\n\nGates rerun at this head.\n${lines.join("\n")}`
-      );
+      reviewComment(repos.head, repos.main, ["", "Gates rerun at this head.", ...lines]);
     const shortcutGate = (review: IssueComment, flags: readonly string[]) =>
       gate({ comments: [review, codexComment(repos.head)] }, flags);
     const accept = (...values: string[]) =>

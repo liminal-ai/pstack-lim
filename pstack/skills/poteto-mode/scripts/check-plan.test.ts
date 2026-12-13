@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { expect, test } from "bun:test";
+import { BOX_ID } from "./plan-boxes.mjs";
 
 const checker = join(import.meta.dir, "check-plan.mjs");
 const rule =
@@ -138,6 +139,13 @@ const modelBlock = "**Verify, model.** Run the formal verification skill.\n- [ ]
 test("accepts a Verify, model block after the perf block and gives its boxes ids", () => {
 	const result = runText(validPlan.replace("**Review gate.** None.", `${modelBlock}**Review gate.** None.`), 0);
 	expect(result.stdout).toContain("live-10 perf model-1\n");
+});
+
+test("prints only ids in the box id grammar the merge gate reads", () => {
+	const result = runText(validPlan.replace("**Review gate.** None.", `${modelBlock}**Review gate.** None.`), 0);
+	const ids = result.stdout.match(/verdict boxes: (.*)\n/)?.[1].split(" ") ?? [];
+	expect(ids).toContain("model-1");
+	expect(ids.filter((id) => !BOX_ID.test(id))).toEqual([]);
 });
 
 test("rejects a Verify, model block out of place or without a box", () => {

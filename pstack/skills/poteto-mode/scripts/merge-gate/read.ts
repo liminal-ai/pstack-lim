@@ -6,16 +6,18 @@ import {
   type PrRef,
   type ReviewFact,
   type AcceptanceFact,
+  type CommentRecord,
   declaredPlan,
   declaredUpstream,
-  findAcceptance,
-  findReview,
+  latestAcceptance,
+  type OtherVerifier,
   hasOldVerdictLine,
   hasReviewLine,
   isInstructionFile,
   parseAcceptance,
   parseReviewBody,
   parseReviewLine,
+  reviewsNewestFirst,
   short,
   speaksForRepo,
   type UpstreamRef,
@@ -66,7 +68,7 @@ export async function readFacts(
   const currentHash = git.verdictHash(mergeBase, head);
 
   const members = comments.filter(speaksForRepo);
-  const found = findReview(members);
+  const [found = null, ...older] = reviewsNewestFirst(members);
   let review: ReviewFact = {
     kind: "none",
     ignored: comments
@@ -86,9 +88,10 @@ export async function readFacts(
             url: found.url,
             recordedHash: recordedHash(git, remote, parsed.base, parsed.head),
             ...parseReviewBody(found.below),
+            otherVerifiers: olderReviewsByOtherModels(older, parsed),
           };
   }
-  const record = findAcceptance(members);
+  const record = latestAcceptance(members);
   const parsedAcceptance =
     record === null ? null : parseAcceptance(record.line, record.below);
   const acceptance: AcceptanceFact =
@@ -178,6 +181,24 @@ function readInstructionFiles(
     approvalHash: git.diffHash(mergeBase, head, rest),
     matched,
   };
+}
+
+function olderReviewsByOtherModels(
+  older: readonly CommentRecord[],
+  newest: { readonly head: string; readonly by: string }
+): OtherVerifier[] {
+  const found: OtherVerifier[] = [];
+  for (const { line, url } of older) {
+    const parsed = parseReviewLine(line);
+    if (
+      parsed !== null &&
+      parsed.head === newest.head &&
+      parsed.by !== newest.by &&
+      !found.some(({ by }) => by === parsed.by)
+    )
+      found.push({ by: parsed.by, url });
+  }
+  return found;
 }
 
 function recordedHash(
