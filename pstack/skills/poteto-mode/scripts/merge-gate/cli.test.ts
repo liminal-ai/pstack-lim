@@ -434,7 +434,7 @@ describe("merge-gate", () => {
 
     it("reads issue lines leniently and counts them by severity", async () => {
       const review = reviewComment(repos.head, repos.main, [
-        "issue 1 medium: the open You page shows the expired plan. Reload shows Free.",
+        "issue 1 medium: the open account page shows the expired plan. Reload shows the free plan.",
         "- issue 2 low: billing.md says active where the code accepts trialing",
       ]);
       const result = await gate({
@@ -511,7 +511,7 @@ describe("merge-gate", () => {
     const acceptLine = (out: string) =>
       out.split("\n").find((line) => line.startsWith("missing: Lead's acceptance")) ?? "";
     const issues = [
-      "issue 1 high: two checkout links can create two subscriptions. Pay both links. Stripe lists two. One account has one plan.",
+      "issue 1 high: two checkout links can create two subscriptions. Pay both links. The provider lists two. One account has one plan.",
       "issue 2 medium: a late update relinks a canceled subscription",
       "issue 3 low: billing.md says active where the code accepts trialing",
     ];
@@ -563,7 +563,7 @@ describe("merge-gate", () => {
       const result = await accepting(reviewComment(repos.head, repos.main, issues), [
         "checked: reproduced issue 1 with two paid links",
         "issue 1: fixed in abc1234",
-        "- issue 2: stands. Stripe's redelivery converges it.",
+        "- issue 2: stands. The provider's redelivery converges it.",
         "issue 3: deferred to mcp:launch:e22d/w1.7. A wording fix with its own step.",
       ]);
       expect(result.exit).toBe(0);
@@ -572,7 +572,7 @@ describe("merge-gate", () => {
           "met: Lead's acceptance (by claudeAgent/claude-opus-5-5: 1 stand, 1 deferred, 1 fixed)",
           "  checked: reproduced issue 1 with two paid links",
           "  issue 1: fixed in abc1234",
-          "  issue 2: stands. Stripe's redelivery converges it.",
+          "  issue 2: stands. The provider's redelivery converges it.",
           "  issue 3: deferred to mcp:launch:e22d/w1.7. A wording fix with its own step.",
           "",
         ].join("\n")
@@ -614,7 +614,7 @@ describe("merge-gate", () => {
       const review = reviewComment(repos.head, repos.main, lows);
       const read = await accepting(review, [
         "checked: read billing.md",
-        "issue 1: stands. Stripe's redelivery converges it.",
+        "issue 1: stands. The provider's redelivery converges it.",
         "lows 2, 3: stands. Wording and a converging retry.",
         "- lows 4: deferred to LH-215. A UX pass owns it.",
       ]);
@@ -623,7 +623,7 @@ describe("merge-gate", () => {
         [
           "met: Lead's acceptance (by claudeAgent/claude-opus-5-5: 3 stand, 1 deferred, 0 fixed)",
           "  checked: read billing.md",
-          "  issue 1: stands. Stripe's redelivery converges it.",
+          "  issue 1: stands. The provider's redelivery converges it.",
           "  issue 2: stands. Wording and a converging retry.",
           "  issue 3: stands. Wording and a converging retry.",
           "  issue 4: deferred to LH-215. A UX pass owns it.",
@@ -632,7 +632,7 @@ describe("merge-gate", () => {
       );
       const unread = await accepting(review, [
         "checked: read billing.md",
-        "issue 1: stands. Stripe's redelivery converges it.",
+        "issue 1: stands. The provider's redelivery converges it.",
         "lows 2 and 3: stands. Wording.",
         "lows 4: deferred to later. A UX pass owns it.",
         "lows 2: stands. Again.",
