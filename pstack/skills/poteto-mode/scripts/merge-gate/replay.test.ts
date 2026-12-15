@@ -72,32 +72,31 @@ async function replay(
   };
 }
 
-/** TU6's round-2 review at 3d9c298, restated: every box ran, one strict issue the lead overruled with no code change. */
-const tu6Round2 = () =>
+const round2Review = () =>
   review(repos.head, repos.main, [
-    "box unit-1: done. `bun test apps/server` passed 113 tests. Receipt `server-tests.log`.",
-    "box unit-2: done. `bun test convex-tests/plans.test.ts` passed 11 tests. Receipt `plans-tests.log`.",
-    "box unit-3: done. `bun run verify --live` passed at clean head with 1737 passes and two existing skips.",
+    "box unit-1: done. The first suite passed. Receipt `unit-1.log`.",
+    "box unit-2: done. The second suite passed. Receipt `unit-2.log`.",
+    "box unit-3: done. The full verify run passed at a clean head with two existing skips.",
     "box live-1: done. Carried from round 1.",
-    "shortcut live-1: CLI and agent-signup carry from round 1 at 7e5919b. The 12-file round-2 diff changes payment handling and billing prose, not signup or record operations.",
-    "box live-2: done. Hosted 4242 payment produced Steward; CLI upgrade changed the same subscription to Pro.",
-    "box live-3: done. Portal cancellation retained Pro until expiry; the test clock then produced Free.",
-    "box perf: done. Twenty signed reset-Checkout redeliveries returned 200/applied=false, median 7.780 ms.",
-    "issue 1 high: paid time is lost on a requested cancellation. Cancel a paid sandbox subscription through Stripe's API. The stored end moved from 1801756764000 to 1793804850150 and usage read Free. TU6 says deletion preserves paid-through time.",
-    "issue 2 low: a concurrent duplicate cancel answers one delivery 404 and converges on Stripe's redelivery.",
-    "issue 3 low: billing.md says active where the code accepts active or trialing.",
+    "shortcut live-1: the live-1 lane carries from round 1. The round-2 diff does not touch what that lane drives.",
+    "box live-2: done. The upgrade path changed the same record as expected.",
+    "box live-3: done. The cancel path kept access until the end date, then dropped it.",
+    "box perf: done. Repeated deliveries were idempotent and fast.",
+    "issue 1 high: a cancel path ends access early. Cancel through the second path. The stored end date moved earlier. The plan says a cancel keeps access to the end date.",
+    "issue 2 low: a concurrent duplicate request fails once and converges on retry.",
+    "issue 3 low: the docs name one accepted state where the code accepts two.",
   ]);
 
 describe("replays of real reviews against the review and acceptance gate", () => {
-  it("TU6, limhealth #125: the lead lets a review's issue stand at unchanged code, and the gate merges with no new review", async () => {
-    const r2 = tu6Round2();
+  it("round 2: the lead lets a review's issue stand at unchanged code, and the gate merges with no new review", async () => {
+    const r2 = round2Review();
     const accepted = acceptance(repos.head, r2, [
-      "checked: read stripe.ts:178 and billing.ts:38, and lane 3's portal cancellation receipts",
-      "issue 1: stands. Stripe deletes at once only when an operator cancels immediately, where that choice means end service now. A portal cancel ends at the period end, as lane 3 proved. The plan's cancellation line is amended to the rule the code follows.",
+      "checked: read the cancel handler and the live-3 receipts",
+      "issue 1: stands. The second path ends access at once only when an operator asks for that. The plan's line is amended to the rule the code follows.",
     ]);
     const result = await replay(
       [r2, accepted],
-      ["--accept-shortcut", "live-1=the round-2 diff does not reach signup or record operations"]
+      ["--accept-shortcut", "live-1=the round-2 diff does not reach that lane"]
     );
     expect(result.exit).toBe(0);
     expect(result.merged).toBe(true);
@@ -114,30 +113,30 @@ describe("replays of real reviews against the review and acceptance gate", () =>
           n: 1,
           severity: "high",
           disposition: "stands",
-          detail: expect.stringMatching(/^Stripe deletes at once only when an operator cancels immediately/),
+          detail: expect.stringMatching(/^The second path ends access at once only when an operator asks for that/),
         },
       ],
       bars: [],
     });
   });
 
-  it("health-goals GT1, limhealth #102: a failed box and its high issue, accepted with stands, merges", async () => {
-    const gt1 = review(repos.head, repos.main, [
-      "box unit-1: done. typecheck exits 0; bun test apps/web has 122 pass, including all six GoalProgress states.",
-      "box unit-2: done. bun run verify exits 0, 1,485 tests pass.",
-      "box live-1: done. today, day-nav and midnight pass at trunk and head with zero page errors.",
+  it("a failed box and its high issue, accepted with stands, merges", async () => {
+    const failedBox = review(repos.head, repos.main, [
+      "box unit-1: done. Typecheck and the unit suite passed.",
+      "box unit-2: done. The full verify run passed.",
+      "box live-1: done. The three main flows pass at trunk and head with zero page errors.",
       "box live-2: failed. issue 1",
-      "box live-3: done. Both captures exit 0 with 55/55 shots and zero failing axe screens.",
-      "box perf: done. Food median 204.1 ms trunk and 215.5 ms head, below the 300 ms threshold.",
-      "issue 1 high: daily goals are separated from the day totals, contrary to the placement requirement. Open Today with goals at 1440 px. The goals card sits above the log, not under the Day total. The plan places goals with the day totals.",
-      "issue 2 medium: a fasted day that becomes tomorrow after moving timezone west keeps a toggle whose action is refused. Move the timezone west after marking today fasted. The toggle is enabled and fails. The toggle should match what the server accepts.",
+      "box live-3: done. Both captures passed with zero failing accessibility screens.",
+      "box perf: done. Head median is within the plan's threshold.",
+      "issue 1 high: a card sits away from where the plan places it. Open the page at desktop width. The card is above the list, not beside the totals. The plan places it with the totals.",
+      "issue 2 medium: a toggle stays enabled after a rare state change makes its action refused. Trigger the state change, then use the toggle. It fails. The toggle should match what the server accepts.",
     ]);
     const result = await replay([
-      gt1,
-      acceptance(repos.head, gt1, [
-        "checked: opened GT1-final-today-light-desktop.png and the plan's GT1 build box",
-        "issue 1: stands. The plan told the owner to prototype two or three layouts and build the one it judged best. It built A, the card above the log, and kept B and C for Lee's close-out reel. Lee reviews the layout there.",
-        "issue 2: stands. It needs a timezone change, so it is rare. Not blocking.",
+      failedBox,
+      acceptance(repos.head, failedBox, [
+        "checked: opened the final desktop screenshot and the plan's build box",
+        "issue 1: stands. The plan let the owner pick among prototyped layouts, and the operator reviews the choice at close-out.",
+        "issue 2: stands. It needs a rare state change. Not blocking.",
       ]),
     ], []);
     expect(result.exit).toBe(0);
@@ -145,11 +144,11 @@ describe("replays of real reviews against the review and acceptance gate", () =>
     expect(result.out).toContain(`met: Lead's acceptance (by ${LEAD}: 2 stand, 0 deferred, 0 fixed)`);
   });
 
-  it("user-tiers TU6 round 1, limhealth #125: the double-subscription money-path issue with no acceptance is refused for want of acceptance", async () => {
+  it("round 1: two high issues with no acceptance are refused for want of acceptance", async () => {
     const round1 = review(repos.head, repos.main, [
-      "box live-2: done. Hosted Checkout bought Steward, CLI changed the same subscription to Steward Pro.",
-      "issue 1 high: two checkout links can create two active subscriptions for one account. Request two Steward upgrades with distinct request ids, then pay both hosted links. Stripe lists two active monthly Steward subscriptions for the same customer. One account holds at most one subscription.",
-      "issue 2 high: a late subscription update restores a canceled subscription link and blocks buying again. Deliver a delayed update after portal cancellation and expiry. The next upgrade failed. A canceled subscription stays unlinked.",
+      "box live-2: done. The upgrade path changed the same record as expected.",
+      "issue 1 high: two parallel requests can create two active records for one account. Send two requests with distinct ids, then complete both. Both records are active. One account holds at most one.",
+      "issue 2 high: a late update relinks a canceled record and blocks the next request. Deliver a delayed update after cancel. The next request fails. A canceled record stays unlinked.",
     ]);
     const result = await replay([round1]);
     expect(result.exit).toBe(1);
@@ -162,27 +161,27 @@ describe("replays of real reviews against the review and acceptance gate", () =>
     );
   });
 
-  it("long-horizon-context #59, verify-lhc retrieval.md:23: a doc-only fix gets a review at the new head, with shortcuts for unrelated lanes, and merges on their acceptance", async () => {
+  it("a doc-only fix gets a review at the new head, with shortcuts for unrelated lanes, and merges on their acceptance", async () => {
     const before = review(repos.head, repos.main, [
-      "box docs: done. Read the verify skills against main.",
-      "issue 1 low: retrieval.md:23 says a long or bracketed prompt keeps its cleaned text, which overstates the bracket exemption. bracketed-prompt.log: a real 91-character bracketed prompt was smoothed after intake and drain. handlers.ts:52 exempts only an entire bracketed marker with 1 to 80 interior characters, or a prompt above the inference token guard.",
+      "box docs: done. Read the docs against main.",
+      "issue 1 low: a doc sentence overstates an exemption. A probe outside the exemption was still transformed. The code exempts a narrower case than the doc says.",
     ]);
     const atFix = review(repos.docHead, repos.main, [
-      "box docs: done. retrieval.md:23 now reads \"a short bracketed marker or a prompt above the inference token guard\", which matches handlers.ts:52, and the 91-character bracketed probe still smooths.",
-      "shortcut retrieval: the live retrieval lane was not rerun; it carries the review at 494cf6a. Only retrieval.md changed, which the lane's helper does not read.",
-      "shortcut thread-round-trip: not rerun; carries the review at 494cf6a. No code, config or verify step it runs changed.",
+      "box docs: done. The sentence now matches the code, and the probe still behaves the same.",
+      "shortcut lane-a: not rerun; carries the earlier review. Only the doc changed, which the lane does not read.",
+      "shortcut lane-b: not rerun; carries the earlier review. No code, config or verify step it runs changed.",
       "issues: none",
     ]);
     const result = await replay(
       [
         before,
-        acceptance(repos.head, before, ["checked: read retrieval.md:23 against handlers.ts:52"]),
+        acceptance(repos.head, before, ["checked: read the doc sentence against the code"]),
         atFix,
-        acceptance(repos.docHead, atFix, ["checked: read the changed sentence against handlers.ts:52"]),
+        acceptance(repos.docHead, atFix, ["checked: read the changed sentence against the code"]),
       ],
       [
-        "--accept-shortcut", "retrieval=only the doc changed",
-        "--accept-shortcut", "thread-round-trip=only the doc changed",
+        "--accept-shortcut", "lane-a=only the doc changed",
+        "--accept-shortcut", "lane-b=only the doc changed",
       ],
       repos.docHead
     );
@@ -197,7 +196,7 @@ describe("replays of real reviews against the review and acceptance gate", () =>
   it("a PASS-shaped review, every box done and no issues, with no acceptance is refused", async () => {
     const clean = review(repos.head, repos.main, [
       "box unit-1: done",
-      "box live-1: done. Fresh CLI and agent-signup runs passed at base and head.",
+      "box live-1: done. Fresh CLI and signup runs passed at base and head.",
       "issues: none",
     ]);
     const result = await replay([clean]);
@@ -208,11 +207,11 @@ describe("replays of real reviews against the review and acceptance gate", () =>
     ]);
   });
 
-  it("limhealth #102's final pstack-verdict alone is refused, asking for it restated as a review", async () => {
+  it("a final pstack-verdict alone is refused, asking for it restated as a review", async () => {
     const old = comment(
       [
         `pstack-verdict: PASS head=${repos.head} base=${repos.main} by=${SOL}`,
-        "box unit-1: done. Reran through bun run verify at 27a8f37.",
+        "box unit-1: done. Reran through the full verify run.",
       ].join("\n")
     );
     const result = await replay([old, comment(`pstack-ruling: head=${repos.head} by=${LEAD} APPROVE`)]);
@@ -223,14 +222,14 @@ describe("replays of real reviews against the review and acceptance gate", () =>
     expect(result.missing[0]).toContain("links the original comment and does not rerun unchanged code");
   });
 
-  it("TU6, limhealth #125: an acceptance of round 2's review does not accept round 3's newer review", async () => {
-    const r2 = tu6Round2();
+  it("an acceptance of round 2's review does not accept round 3's newer review", async () => {
+    const r2 = round2Review();
     const accepted = acceptance(repos.head, r2, [
-      "checked: read stripe.ts:178",
-      "issue 1: stands. A portal cancel ends at the period end.",
+      "checked: read the cancel handler",
+      "issue 1: stands. The usual cancel keeps access to the end date.",
     ]);
     const r3 = review(repos.head, repos.main, [
-      "issue 1 medium: an open You page reports the expired paid plan. Advance the test clock past expiry with You open. It shows Steward until reload. Every surface shows the current plan.",
+      "issue 1 medium: an open page shows a stale state until reload. Let the state expire with the page open. It shows the old state. Every page shows the current state.",
     ]);
     const result = await replay([r2, accepted, r3]);
     expect(result.exit).toBe(1);
@@ -244,7 +243,7 @@ describe("replays of real review and acceptance shapes from fixtures/replays", (
   const receipt = (result: Awaited<ReturnType<typeof replay>>) =>
     JSON.parse(result.log().split("\n")[1].split("\t")[8]);
 
-  it("limbase #138: findings written as bold prose, with no issue lines and no \"issues: none\", are refused", async () => {
+  it("findings written as bold prose, with no issue lines and no \"issues: none\", are refused", async () => {
     const comments = loadReplay("limbase-138");
     const result = await replay(comments);
     expect(result.exit).toBe(1);
@@ -254,7 +253,7 @@ describe("replays of real review and acceptance shapes from fixtures/replays", (
     ]);
   });
 
-  it("limbase #162: a medium finding inside a box note, with no issue lines, is refused", async () => {
+  it("a medium finding inside a box note, with no issue lines, is refused", async () => {
     const comments = loadReplay("limbase-162");
     const result = await replay(comments, [
       "--accept-shortcut", "live-1=carried",
@@ -269,7 +268,7 @@ describe("replays of real review and acceptance shapes from fixtures/replays", (
     expect(result.missing[0]).toEndWith(`(${comments[1].url})`);
   });
 
-  it("limhealth #158: \"**High:** None.\" headings are not read as \"issues: none\", and the gate refuses", async () => {
+  it("\"**High:** None.\" headings are not read as \"issues: none\", and the gate refuses", async () => {
     const comments = loadReplay("limhealth-158");
     const result = await replay(comments);
     expect(result.exit).toBe(1);
@@ -279,7 +278,7 @@ describe("replays of real review and acceptance shapes from fixtures/replays", (
     expect(result.missing[0]).toEndWith(`(${comments[1].url})`);
   });
 
-  it("t3code-v2 #99: two models' reviews of one head are refused, naming both, so neither's issues drop", async () => {
+  it("two models' reviews of one head are refused, naming both, so neither's issues drop", async () => {
     const [astra, fable, accepted] = loadReplay("t3code-v2-99");
     const result = await replay([astra, fable, accepted]);
     expect(result.exit).toBe(1);
@@ -292,7 +291,7 @@ describe("replays of real review and acceptance shapes from fixtures/replays", (
     );
   });
 
-  it("t3code-v2 #99: once the other review is edited away, mixed issue and grouped lows lines record every low in the receipt", async () => {
+  it("once the other review is edited away, mixed issue and grouped lows lines record every low in the receipt", async () => {
     const [astra, fable, accepted] = loadReplay("t3code-v2-99");
     const edited = { ...astra, body: astra.body.replace("pstack-review:", "superseded review:") };
     const result = await replay([edited, fable, accepted]);
@@ -313,7 +312,7 @@ describe("replays of real review and acceptance shapes from fixtures/replays", (
     expect(result.merged).toBe(true);
   });
 
-  it("limference #25: a single-id \"lows 3:\" deferral reaches the receipt with its owner and reason", async () => {
+  it("a single-id \"lows 3:\" deferral reaches the receipt with its owner and reason", async () => {
     const result = await replay(loadReplay("limference-25"), [
       "--accept-shortcut", "live-2=carried",
       "--accept-shortcut", "live-3=carried",
