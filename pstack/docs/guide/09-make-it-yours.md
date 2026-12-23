@@ -28,7 +28,7 @@ Right after a task that taught you something, run:
 /reflect that took way too long. capture what we learned so the next run doesn't repeat it.
 ```
 
-[`/reflect`](../../skills/reflect/SKILL.md) sends the transcript to three parallel reviewers, and a synthesizer merges what they saw, with evidence and a classification for each observation. It saves the result and changes nothing. A retro round later reads several threads' reflects together and proposes the skill changes for your approval, because one weird session is an anecdote, not a rule.
+[`/reflect`](../../skills/reflect/SKILL.md) sends the transcript to four parallel reviewers: judgment, tooling, divergent, and shift left. A synthesizer merges their process observations with evidence and a classification, links the raw shift-left chronology, records verification results, and carries shift-left candidates. It saves the result and changes nothing. A retro round later reads several threads' reflects together and proposes the skill changes for your approval, because one weird session is an anecdote, not a rule.
 
 ## Fix the environment with `/correct`
 
