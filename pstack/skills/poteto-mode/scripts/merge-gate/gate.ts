@@ -657,8 +657,17 @@ const checks: Requirement = {
       (check) => check.kind === "pending" || check.kind === "code-review-gate"
     );
     const failed = counted.filter((check) => check.kind === "failed");
-    if (running.length === 0 && failed.length === 0)
-      return met(`${counted.length} passed${bugbot}`);
+    if (running.length === 0 && failed.length === 0) {
+      const passed = counted.filter((check) => check.kind === "passed").length;
+      const neutral = counted.filter(
+        (check) => check.reportedState === "NEUTRAL"
+      ).length;
+      const skipped = counted.length - passed - neutral;
+      const counts = Object.entries({ passed, skipped, neutral })
+        .filter(([, count]) => count > 0)
+        .map(([outcome, count]) => `${count} ${outcome}`);
+      return met(`${counts.join(", ")}${bugbot}`);
+    }
     const parts: string[] = [];
     if (failed.length > 0)
       parts.push(
