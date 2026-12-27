@@ -626,6 +626,23 @@ it("ignores a cancelled run of a check that another run passed", async () => {
   expect(result.out).toContain("met: Checks (1 passed)");
 });
 
+it.each([
+  [["SUCCESS"], "1 passed"],
+  [["SKIPPED"], "1 skipped"],
+  [["NEUTRAL"], "1 neutral"],
+  [
+    ["NEUTRAL", "SKIPPED", "SUCCESS", "SKIPPED", "SUCCESS", "SUCCESS"],
+    "3 passed, 2 skipped, 1 neutral",
+  ],
+])("reports check runs that concluded %j as %s", async (conclusions, counts) => {
+  const result = await checkWith(
+    "checks.json",
+    checksOf(...conclusions.map((conclusion) => actionsRun(conclusion)))
+  );
+  expect(result.exit).toBe(0);
+  expect(result.out).toContain(`met: Checks (${counts})`);
+});
+
 it("waits for a running sibling of a cancelled run", async () => {
   const result = await checkWith(
     "checks.json",
