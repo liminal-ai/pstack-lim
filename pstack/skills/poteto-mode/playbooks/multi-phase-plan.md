@@ -79,7 +79,7 @@ Each live lane runs in its own worktree at the PR head. Drive through the projec
 - [ ] `git fetch origin <head-branch> && git checkout <head SHA>`.
 - [ ] <Start what the verify skill starts, if anything. Wait for ready.>
 - [ ] <Deliver input only through the verify skill's commands. Name the read-only diagnostics.>
-- [ ] Save every evidence file to `.pstack/runs/<run>/proof/<pr-id>/lane-<n>/` in the lane's checkout and return the files with the report.
+- [ ] Save every evidence file to `<run folder>/proof/<pr-id>/lane-<n>/` (per poteto-mode's Run folder section) and return the files with the report.
 
 ## <Task as a verb phrase> (<PR id>)
 

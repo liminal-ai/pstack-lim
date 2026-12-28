@@ -13,7 +13,7 @@ Draw how a TLA+ system moves between states or how a Lean 4 proof works, in the 
 
 ### TLA+ models
 
-Work in the run folder's `scratch/` (poteto-mode's Run folder section), which git ignores. Write a TLA+ spec and its config. Then run:
+Work in the run folder's `scratch/` (poteto-mode's Run folder section), out of git. Write a TLA+ spec and its config. Then run:
 
 ```sh
 <skill dir>/scripts/statechart SPEC.tla [--config FILE] [--view FILE] [--out DIR]

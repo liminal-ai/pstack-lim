@@ -6,7 +6,7 @@ Every run's last step. A cleanup agent finds what the run left behind, keeps the
 
 The lead does this in the run's first step, before anything is created:
 
-1. Name the run with a short slug and make its folder, `<project>/.pstack/runs/<run>/` with `scratch/` and `proof/`, per poteto-mode's Run folder section.
+1. Name the run with a short slug and make its run folder with `scratch/` and `proof/` inside, per poteto-mode's Run folder section.
 2. Take the before snapshot: `~/.agents/skills/poteto-mode/scripts/footprint.sh snapshot <run folder> before <each repo the run may touch>`. It records listening ports, user services, Tailscale routes, containers, tmux sessions, the user's top-level `/tmp` entries, and each repo's worktrees, branches and stashes.
 3. Record each T3 schedule, preview and thread the run creates as it creates it, in `<run folder>/created.tsv` (kind, id, what it is for). A shell snapshot cannot see T3 state.
 

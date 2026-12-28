@@ -65,6 +65,9 @@ const regressions = [
   ["effort-raise", "pstack/skills/arena/SKILL.md", (s) => s + "\nUse the fast slug when the job is urgent.\n"],
   ["missing-anchor", "pstack/skills/poteto-mode/SKILL.md", (s) => s.replace("Never raise it above the role line", "Raise it when the job needs it")],
   ["missing-anchor", "pstack/skills/poteto-mode/worker.md", (s) => s.replace("Never pass, fail, or block; the lead decides.", "Post PASS or FAIL.")],
+  ["missing-anchor", "pstack/skills/poteto-mode/SKILL.md", (s) => s.replace("/srv/pstack/<project name>/runs/<run>/", "<project>/.pstack/runs/<run>/")],
+  ["missing-anchor", "pstack/skills/poteto-mode/SKILL.md", (s) => s.replaceAll("<project>/.pstack/runs/<run>/", "/srv/pstack/<project name>/runs/<run>/")],
+  ["hardcoded-run-folder", "pstack/skills/control-cli/SKILL.md", (s) => s + "\nSave files under `<project>/.pstack/runs/<run>/scratch/`.\n"],
   ["trunk-main", "pstack/skills/poteto-mode/scripts/watch-pr/watch-pr", (s) => s + "\n# git fetch origin/main\n"],
 ];
 
