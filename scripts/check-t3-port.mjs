@@ -74,7 +74,13 @@ const BANNED = [
     pattern: /[`"']\/tmp\/[^`"'\s]+/g,
     skip: /\/(?:fixtures|test)\/|\.test\.[cm]?[jt]s$/,
     everywhere: true,
-    fix: "Put scratch and proof in the run folder, <project>/.pstack/runs/<run>/scratch/ or proof/, per poteto-mode's Run folder section.",
+    fix: "Put scratch and proof in the run folder (scratch/ or proof/), per poteto-mode's Run folder section.",
+  },
+  {
+    id: "hardcoded-run-folder",
+    pattern: /\.pstack\/runs\b/g,
+    skip: /^pstack\/skills\/poteto-mode\/SKILL\.md$|\/(?:fixtures|test)\/|\.test\.[cm]?[jt]s$/,
+    fix: "Refer to the run folder (per poteto-mode's Run folder section) instead of hardcoding .pstack/runs/.",
   },
   {
     id: "hidden-skill",
@@ -101,6 +107,7 @@ const REQUIRED = [
   ["pstack/skills/poteto-mode/SKILL.md", "todos/<YYYY-MM-DD>-<task-slug>.md", "The todo list is a file in the pstack store."],
   ["pstack/skills/poteto-mode/SKILL.md", "Claude fast mode", "State the Claude fast-mode consent rule."],
   ["pstack/skills/poteto-mode/SKILL.md", "Never raise it above the role line", "Effort is lower-only from the role line."],
+  ["pstack/skills/poteto-mode/SKILL.md", "/srv/pstack/<project name>/runs/<run>/", "Runs go under /srv/pstack when it exists (Scratch row)."],
   ["pstack/skills/poteto-mode/worker.md", "Never pass, fail, or block; the lead decides.", "A verifier reports and the lead decides."],
   ["pstack/skills/setup-pstack/SKILL.md", "~/lim-v2/AGENTS.md", "setup-pstack writes the role file."],
   ["pstack/skills/setup-pstack/SKILL.md", "Claude fast mode", "setup-pstack never writes Claude fast mode."],

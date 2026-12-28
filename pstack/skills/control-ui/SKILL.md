@@ -34,7 +34,7 @@ const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 await page.goto("http://127.0.0.1:<port>");
 await page.getByRole("button", { name: /submit/i }).click();
-await page.screenshot({ path: "<project>/.pstack/runs/<run>/proof/ui-harness-after.png", fullPage: true });
+await page.screenshot({ path: "<run folder>/proof/ui-harness-after.png", fullPage: true });
 await browser.close();
 ```
 
@@ -65,7 +65,7 @@ if (!page) {
   throw new Error("No matching app page found");
 }
 
-await page.screenshot({ path: "<project>/.pstack/runs/<run>/proof/ui-harness-cdp.png", fullPage: true });
+await page.screenshot({ path: "<run folder>/proof/ui-harness-cdp.png", fullPage: true });
 await browser.close();
 ```
 
@@ -78,7 +78,7 @@ Replace `<app-root-selector>` with a stable marker from the current repo, such a
 3. Perform exactly one structural action: click, type, keypress, drag, scroll, navigate, or resize.
 4. Capture a fresh snapshot/screenshot.
 5. Verify the expected state change.
-6. Save artifacts for before/after comparisons when the user asked for proof.
+6. Save artifacts in the run folder's `proof/` (per poteto-mode's Run folder section) for before/after comparisons when the user asked for proof.
 
 ## CDP Capabilities
 
