@@ -108,6 +108,7 @@ const REQUIRED = [
   ["pstack/skills/poteto-mode/SKILL.md", "Claude fast mode", "State the Claude fast-mode consent rule."],
   ["pstack/skills/poteto-mode/SKILL.md", "Never raise it above the role line", "Effort is lower-only from the role line."],
   ["pstack/skills/poteto-mode/SKILL.md", "/srv/pstack/<project name>/runs/<run>/", "Runs go under /srv/pstack when it exists (Scratch row)."],
+  ["pstack/skills/poteto-mode/SKILL.md", "<project>/.pstack/runs/<run>/", "Runs fall back to <project>/.pstack/runs/<run>/ when /srv/pstack is absent (Scratch row)."],
   ["pstack/skills/poteto-mode/worker.md", "Never pass, fail, or block; the lead decides.", "A verifier reports and the lead decides."],
   ["pstack/skills/setup-pstack/SKILL.md", "~/lim-v2/AGENTS.md", "setup-pstack writes the role file."],
   ["pstack/skills/setup-pstack/SKILL.md", "Claude fast mode", "setup-pstack never writes Claude fast mode."],
